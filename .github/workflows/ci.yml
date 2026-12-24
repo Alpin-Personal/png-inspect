@@ -1,0 +1,29 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+  asan-fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_ASAN=ON -DBUILD_FUZZER=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - run: |
+          mkdir corpus seeds
+          ./build/parser_tests --write-samples seeds
+          ./build/parse_fuzzer -max_total_time=60 -dict=fuzz/png.dict corpus seeds
