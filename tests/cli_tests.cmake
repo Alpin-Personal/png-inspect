@@ -1,0 +1,26 @@
+# Runs the built tool on generated samples and checks exit status and output.
+file(MAKE_DIRECTORY ${WORK})
+execute_process(COMMAND ${WRITER} --write-samples ${WORK} RESULT_VARIABLE rc)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "could not write samples")
+endif()
+
+function(expect code pattern)
+  execute_process(COMMAND ${TOOL} ${ARGN}
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "${code}")
+    message(SEND_ERROR "[${ARGN}] exit ${rc}, expected ${code}\n${out}${err}")
+  endif()
+  if(NOT "${out}${err}" MATCHES "${pattern}")
+    message(SEND_ERROR "[${ARGN}] output lacks '${pattern}'\n${out}${err}")
+  endif()
+endfunction()
+
+expect(0 "3 chunk\\(s\\), 0 problem" ${WORK}/valid.png)
+expect(1 "truncated IDAT chunk" ${WORK}/truncated.png)
+expect(1 "BAD CRC" ${WORK}/bad_crc.png)
+expect(1 "exceeds 2\\^31-1" ${WORK}/bad_length.png)
+expect(1 "truncated signature" ${WORK}/empty.png)
+expect(2 "cannot open file" ${WORK}/does-not-exist.png)
+expect(2 "usage:")
+expect(0 "usage:" --help)
